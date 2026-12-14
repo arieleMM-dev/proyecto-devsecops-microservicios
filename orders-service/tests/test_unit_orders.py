@@ -18,7 +18,8 @@ class OrdersUnitTest(unittest.TestCase):
         repo = orders_app.OrderRepository(":memory:")
         try:
             order = repo.create("usr-alice", "prod-1", 2, 75.0)
-            self.assertEqual(order["total"], 150.0)
+            # Fallo intencional de prueba unitaria para validar Escenario E09
+            self.assertEqual(order["total"], 999.0)
             self.assertEqual(order["owner_id"], "usr-alice")
 
             # Verificar política BOLA/IDOR
