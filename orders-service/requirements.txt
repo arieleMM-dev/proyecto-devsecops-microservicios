@@ -1,0 +1,1 @@
+# orders-service utiliza únicamente la biblioteca estándar de Python 3.12 (sqlite3, urllib, http.server)

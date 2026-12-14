@@ -1,0 +1,14 @@
+{
+  "name": "catalog-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Microservicio de catálogo de productos (Node.js)",
+  "main": "server.js",
+  "scripts": {
+    "build": "node --check server.js",
+    "test": "node --test test/unit.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

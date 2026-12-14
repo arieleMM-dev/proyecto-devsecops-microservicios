@@ -1,0 +1,319 @@
+name: DevSecOps Pipeline — Microservicios (SEMMA + OWASP)
+
+on:
+  pull_request:
+    branches: [dev, test, main]
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [dev, test, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devsecops-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  MODEL_INSTALL_SPEC: "git+https://github.com/arieleMM-dev/modelo-seguridad-semma.git@main"
+  FAIL_ON_SEVERITIES: "critica,alta"
+
+jobs:
+  validar-ramas:
+    name: "1. Validar flujo de ramas y políticas"
+    runs-on: ubuntu-latest
+    outputs:
+      stage: ${{ steps.branch.outputs.stage }}
+      source_branch: ${{ steps.branch.outputs.source_branch }}
+      target_branch: ${{ steps.branch.outputs.target_branch }}
+    steps:
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar CLI modelo-seguridad (SEMMA)
+        run: python -m pip install --no-cache-dir "$MODEL_INSTALL_SPEC"
+
+      - name: Validar combinación de ramas permitida (feature/* -> dev -> test -> main)
+        id: branch
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            echo "source_branch=$HEAD_REF" >> "$GITHUB_OUTPUT"
+            echo "target_branch=$BASE_REF" >> "$GITHUB_OUTPUT"
+            echo "stage=$BASE_REF" >> "$GITHUB_OUTPUT"
+            modelo-seguridad check-branch --source "$HEAD_REF" --target "$BASE_REF"
+          else
+            echo "source_branch=$REF_NAME" >> "$GITHUB_OUTPUT"
+            echo "target_branch=$REF_NAME" >> "$GITHUB_OUTPUT"
+            echo "stage=$REF_NAME" >> "$GITHUB_OUTPUT"
+            echo "Ejecución post-merge en rama protegida: $REF_NAME"
+          fi
+
+  analisis-seguridad-semma:
+    name: "2. Análisis de vulnerabilidades (Modelo SEMMA)"
+    needs: validar-ramas
+    runs-on: ubuntu-latest
+    outputs:
+      exit_code: ${{ steps.semma.outputs.exit_code }}
+    steps:
+      - name: Descargar código fuente con historial completo para git diff
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar modelo SEMMA (local embebido o repositorio confiable)
+        run: |
+          if [ -f "modeloSeguridad/pyproject.toml" ]; then
+            python -m pip install --no-cache-dir ./modeloSeguridad
+          elif [ -f "pyproject.toml" ] && [ -d "modelo_seguridad/semma" ]; then
+            python -m pip install --no-cache-dir .
+          else
+            python -m pip install --no-cache-dir "$MODEL_INSTALL_SPEC"
+          fi
+
+      - name: Ejecutar modelo SEMMA sobre cambios (git diff) y evaluar códigos 0/1/2
+        id: semma
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+          SIMULATE_MODEL_FAILURE: ${{ vars.SIMULATE_MODEL_FAILURE || 'false' }}
+        run: |
+          mkdir -p .devsecops-report
+          EXTRA_ARGS=""
+          if [ "$SIMULATE_MODEL_FAILURE" = "true" ]; then
+            EXTRA_ARGS="--model-path .devsecops-report/modelo-inexistente-e08.json"
+          fi
+
+          set +e
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            git fetch origin "$BASE_REF" --depth=50 || true
+            modelo-seguridad scan . \
+              --base "origin/$BASE_REF" \
+              --head HEAD \
+              --commit "$HEAD_SHA" \
+              --fail-on "$FAIL_ON_SEVERITIES" \
+              --format json,html \
+              --output .devsecops-report \
+              --replace $EXTRA_ARGS
+            RC=$?
+          else
+            modelo-seguridad scan . \
+              --commit "$HEAD_SHA" \
+              --fail-on "$FAIL_ON_SEVERITIES" \
+              --format json,html \
+              --output .devsecops-report \
+              --replace $EXTRA_ARGS
+            RC=$?
+          fi
+          set -e
+
+          echo "exit_code=$RC" >> "$GITHUB_OUTPUT"
+          META_RC="$RC"           META_REPO="${{ github.repository }}"           META_ACTOR="${{ github.actor }}"           META_PR="$PR_NUMBER"           META_COMMIT="$HEAD_SHA"           META_SRC="${{ needs.validar-ramas.outputs.source_branch }}"           META_DST="${{ needs.validar-ramas.outputs.target_branch }}"           META_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"           python -c "import json, os; open('.devsecops-report/meta.json', 'w', encoding='utf-8').write(json.dumps({'repository': os.environ['META_REPO'], 'actor': os.environ['META_ACTOR'], 'pr_number': os.environ['META_PR'], 'commit': os.environ['META_COMMIT'], 'source_branch': os.environ['META_SRC'], 'target_branch': os.environ['META_DST'], 'run_url': os.environ['META_URL'], 'exit_code': int(os.environ['META_RC'])}, ensure_ascii=False, indent=2))"
+
+          echo "Código de salida del modelo SEMMA: $RC"
+
+      - name: Guardar reportes JSON y HTML como artefactos de seguridad
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-seguridad-semma-${{ github.run_id }}
+          path: .devsecops-report/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Aplicar veredicto del modelo (Tabla 1 — 0 OK / 1 Bloqueo / 2 Error preventivo)
+        run: |
+          RC="${{ steps.semma.outputs.exit_code }}"
+          if [ "$RC" = "0" ]; then
+            echo "✅ Análisis SEMMA aprobado (código 0): sin vulnerabilidades bloqueantes."
+            exit 0
+          elif [ "$RC" = "1" ]; then
+            echo "🚫 Vulnerabilidades bloqueantes detectadas (código 1). Merge bloqueado."
+            exit 1
+          else
+            echo "⚠️ Error durante la ejecución del modelo (código $RC). Merge bloqueado preventivamente."
+            exit 2
+          fi
+
+  notificar-telegram:
+    name: "2b. Notificar vulnerabilidades por Telegram (aislado)"
+    needs: [validar-ramas, analisis-seguridad-semma]
+    if: always() && needs.validar-ramas.result == 'success' && needs.analisis-seguridad-semma.result == 'failure'
+    runs-on: ubuntu-latest
+    # Sin actions/checkout del PR: el código no confiable de la PR nunca tiene acceso a los GitHub Secrets.
+    steps:
+      - name: Descargar reporte generado por el modelo SEMMA
+        uses: actions/download-artifact@v4
+        with:
+          name: reporte-seguridad-semma-${{ github.run_id }}
+          path: .devsecops-artifact
+        continue-on-error: true
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar módulo confiable de notificaciones Telegram
+        run: python -m pip install --no-cache-dir "$MODEL_INSTALL_SPEC"
+
+      - name: Enviar notificación estructurada por Telegram (tolerante a fallos E12)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ ! -f ".devsecops-artifact/analisis.json" ]; then
+            echo "No se generó analisis.json (fallo preventivo código 2). El merge permanece bloqueado."
+            exit 0
+          fi
+          modelo-seguridad notify-telegram \
+            --report .devsecops-artifact/analisis.json \
+            --meta .devsecops-artifact/meta.json \
+            --soft-fail
+
+  controles-dev:
+    name: "3. Controles Etapa DEV (compilación, unitarias e integración)"
+    needs: [validar-ramas, analisis-seguridad-semma]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código fuente
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12 y Node.js 22
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Instalar CLI DevSecOps
+        run: python -m pip install --no-cache-dir "$MODEL_INSTALL_SPEC"
+
+      - name: Ejecutar compilación, pruebas unitarias y de integración
+        run: modelo-seguridad run-stage --stage dev .
+
+  controles-test:
+    name: "4. Controles Etapa TEST (funcionales, API y auth/authz)"
+    needs: [validar-ramas, analisis-seguridad-semma, controles-dev]
+    if: needs.validar-ramas.outputs.stage == 'test' || needs.validar-ramas.outputs.stage == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código fuente
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Instalar CLI DevSecOps
+        run: python -m pip install --no-cache-dir "$MODEL_INSTALL_SPEC"
+
+      - name: Ejecutar pruebas funcionales, de API y autenticación/autorización
+        run: modelo-seguridad run-stage --stage test .
+
+  validacion-final-main:
+    name: "5. Validación final Etapa MAIN (escaneo total y versión estable)"
+    needs: [validar-ramas, analisis-seguridad-semma, controles-dev, controles-test]
+    if: needs.validar-ramas.outputs.stage == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código fuente
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar CLI DevSecOps
+        run: python -m pip install --no-cache-dir "$MODEL_INSTALL_SPEC"
+
+      - name: Verificar procedencia exclusiva desde test y ejecutar escaneo total de seguridad
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SRC: ${{ needs.validar-ramas.outputs.source_branch }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ] && [ "$SRC" != "test" ]; then
+            echo "🚫 Hacia main únicamente se permite integración desde test (recibido: $SRC)."
+            exit 1
+          fi
+          mkdir -p .devsecops-report-final
+          modelo-seguridad scan . \
+            --commit "$HEAD_SHA" \
+            --fail-on "$FAIL_ON_SEVERITIES" \
+            --format json,html \
+            --output .devsecops-report-final \
+            --replace
+          modelo-seguridad run-stage --stage main . --report .devsecops-report-final/analisis.json
+
+      - name: Guardar reporte final de liberación (MAIN)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-final-main-${{ github.run_id }}
+          path: .devsecops-report-final/
+          retention-days: 30
+          if-no-files-found: warn
+
+  veredicto-devsecops:
+    name: "Veredicto DevSecOps (Check obligatorio)"
+    needs: [validar-ramas, analisis-seguridad-semma, controles-dev, controles-test, validacion-final-main]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Evaluar cumplimiento obligatorio de la etapa
+        env:
+          STAGE: ${{ needs.validar-ramas.outputs.stage }}
+          R_BRANCH: ${{ needs.validar-ramas.result }}
+          R_SEMMA: ${{ needs.analisis-seguridad-semma.result }}
+          R_DEV: ${{ needs.controles-dev.result }}
+          R_TEST: ${{ needs.controles-test.result }}
+          R_MAIN: ${{ needs.validacion-final-main.result }}
+        run: |
+          echo "### Veredicto DevSecOps — Etapa: ${STAGE:-desconocida}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Validación de ramas: **$R_BRANCH**" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Modelo SEMMA: **$R_SEMMA**" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Controles DEV: **$R_DEV**" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Controles TEST: **$R_TEST**" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Validación final MAIN: **$R_MAIN**" >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$R_BRANCH" != "success" ] || [ "$R_SEMMA" != "success" ] || [ "$R_DEV" != "success" ]; then
+            echo "🚫 Merge bloqueado: falló un control obligatorio base."
+            exit 1
+          fi
+          if [ "$STAGE" = "test" ] || [ "$STAGE" = "main" ]; then
+            if [ "$R_TEST" != "success" ]; then
+              echo "🚫 Merge bloqueado: fallaron los controles obligatorios de la etapa TEST."
+              exit 1
+            fi
+          fi
+          if [ "$STAGE" = "main" ] && [ "$R_MAIN" != "success" ]; then
+            echo "🚫 Merge bloqueado: falló la validación final de la etapa MAIN."
+            exit 1
+          fi
+          echo "✅ Todos los controles obligatorios superados. Merge habilitado."

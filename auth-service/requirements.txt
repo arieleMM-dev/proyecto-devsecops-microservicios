@@ -1,0 +1,1 @@
+# auth-service utiliza únicamente la biblioteca estándar de Python 3.12 (sin dependencias externas)

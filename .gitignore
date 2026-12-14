@@ -1,0 +1,19 @@
+# Entornos y cachés
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+
+# Reportes locales y secretos
+.env
+.env.*
+!.env.example
+.devsecops-report/
+.devsecops-report-final/
+reportes/
+*.db
+*.sqlite
+*.pem
+*.key

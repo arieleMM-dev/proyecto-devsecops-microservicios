@@ -1,0 +1,176 @@
+"""auth-service: Microservicio de autenticación JWT (HMAC-SHA256) y usuarios."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import os
+import secrets
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+def _b64url_encode(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _b64url_decode(segment: str) -> bytes:
+    padding = "=" * (-len(segment) % 4)
+    return base64.urlsafe_b64decode((segment + padding).encode("ascii"))
+
+
+def hash_password(password: str, salt: bytes | None = None) -> str:
+    salt_bytes = salt if salt is not None else secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt_bytes, 120_000)
+    return f"pbkdf2_sha256${salt_bytes.hex()}${digest.hex()}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    try:
+        scheme, salt_hex, expected_hex = stored_hash.split("$", 2)
+        if scheme != "pbkdf2_sha256":
+            return False
+        salt = bytes.fromhex(salt_hex)
+        actual = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 120_000).hex()
+        return hmac.compare_digest(actual, expected_hex)
+    except ValueError:
+        return False
+
+
+def get_jwt_secret() -> str:
+    secret = os.environ.get("JWT_SECRET", "").strip()
+    if len(secret) < 16:
+        raise RuntimeError("JWT_SECRET debe definirse por variable de entorno (>= 16 caracteres).")
+    return secret
+
+
+def issue_token(user_id: str, role: str, *, ttl_seconds: int = 900) -> str:
+    secret = get_jwt_secret()
+    now = int(time.time())
+    header = {"alg": "HS256", "typ": "JWT"}
+    payload = {
+        "sub": user_id,
+        "role": role,
+        "iat": now,
+        "exp": now + max(60, min(ttl_seconds, 3600)),
+    }
+    head_b64 = _b64url_encode(json.dumps(header, separators=(",", ":")).encode("utf-8"))
+    body_b64 = _b64url_encode(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
+    signing_input = f"{head_b64}.{body_b64}".encode("ascii")
+    sig = hmac.new(secret.encode("utf-8"), signing_input, hashlib.sha256).digest()
+    return f"{head_b64}.{body_b64}.{_b64url_encode(sig)}"
+
+
+def verify_token(token: str) -> dict | None:
+    try:
+        parts = token.split(".")
+        if len(parts) != 3:
+            return None
+        head_b64, body_b64, sig_b64 = parts
+        header = json.loads(_b64url_decode(head_b64))
+        if header.get("alg") != "HS256":
+            return None
+        secret = get_jwt_secret()
+        expected_sig = hmac.new(
+            secret.encode("utf-8"),
+            f"{head_b64}.{body_b64}".encode("ascii"),
+            hashlib.sha256,
+        ).digest()
+        provided_sig = _b64url_decode(sig_b64)
+        if not hmac.compare_digest(expected_sig, provided_sig):
+            return None
+        payload = json.loads(_b64url_decode(body_b64))
+        exp = payload.get("exp")
+        if not isinstance(exp, int) or exp <= int(time.time()):
+            return None
+        if not payload.get("sub") or not payload.get("role"):
+            return None
+        return payload
+    except Exception:  # noqa: BLE001 — fail-closed en validación de token
+        return None
+
+
+def build_default_users() -> dict[str, dict[str, str]]:
+    admin_pwd = os.environ.get("SEED_ADMIN_PASSWORD", "")
+    user_pwd = os.environ.get("SEED_USER_PASSWORD", "")
+    users: dict[str, dict[str, str]] = {}
+    if admin_pwd:
+        users["admin"] = {"id": "usr-admin", "role": "admin", "password_hash": hash_password(admin_pwd)}
+    if user_pwd:
+        users["alice"] = {"id": "usr-alice", "role": "customer", "password_hash": hash_password(user_pwd)}
+        users["bob"] = {"id": "usr-bob", "role": "customer", "password_hash": hash_password(user_pwd)}
+    return users
+
+
+def create_server(host: str = "127.0.0.1", port: int = 8001, users: dict | None = None) -> ThreadingHTTPServer:
+    store = users if users is not None else build_default_users()
+
+    class AuthHandler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args):  # noqa: A002
+            return
+
+        def _send_json(self, status: int, body: dict) -> None:
+            raw = json.dumps(body).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def _read_json(self) -> dict | None:
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length <= 0 or length > 16_384:
+                    return None
+                return json.loads(self.rfile.read(length).decode("utf-8"))
+            except (ValueError, UnicodeError, json.JSONDecodeError):
+                return None
+
+        def do_GET(self):  # noqa: N802
+            if self.path == "/health":
+                self._send_json(200, {"service": "auth-service", "status": "ok"})
+                return
+            self._send_json(404, {"error": "Recurso no encontrado"})
+
+        def do_POST(self):  # noqa: N802
+            if self.path == "/auth/login":
+                body = self._read_json()
+                if not isinstance(body, dict):
+                    self._send_json(400, {"error": "Solicitud inválida"})
+                    return
+                username = str(body.get("username", "")).strip()
+                password = str(body.get("password", ""))
+                record = store.get(username)
+                if not record or not verify_password(password, record["password_hash"]):
+                    self._send_json(401, {"error": "Credenciales inválidas"})
+                    return
+                token = issue_token(record["id"], record["role"])
+                self._send_json(200, {"access_token": token, "token_type": "bearer", "role": record["role"]})
+                return
+
+            if self.path == "/auth/verify":
+                auth_header = self.headers.get("Authorization", "")
+                if not auth_header.startswith("Bearer "):
+                    self._send_json(401, {"error": "Token requerido"})
+                    return
+                claims = verify_token(auth_header[7:].strip())
+                if not claims:
+                    self._send_json(401, {"error": "Token inválido o expirado"})
+                    return
+                self._send_json(200, {"valid": True, "sub": claims["sub"], "role": claims["role"]})
+                return
+
+            self._send_json(404, {"error": "Recurso no encontrado"})
+
+    return ThreadingHTTPServer((host, port), AuthHandler)
+
+
+if __name__ == "__main__":
+    srv = create_server(
+        host=os.environ.get("HOST", "0.0.0.0"),
+        port=int(os.environ.get("PORT", "8001")),
+    )
+    srv.serve_forever()

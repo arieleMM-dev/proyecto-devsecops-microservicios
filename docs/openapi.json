@@ -1,0 +1,33 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "ShopLite Microservices API",
+    "version": "1.0.0",
+    "description": "Contrato API consolidado de los 3 microservicios (auth-service, catalog-service y orders-service)."
+  },
+  "paths": {
+    "/health": {
+      "get": { "summary": "Verificación de salud de los microservicios", "responses": { "200": { "description": "OK" } } }
+    },
+    "/auth/login": {
+      "post": { "summary": "Autenticación con usuario y contraseña (emite JWT HS256)", "responses": { "200": { "description": "Token emitido" }, "401": { "description": "Credenciales inválidas" } } }
+    },
+    "/auth/verify": {
+      "post": { "summary": "Validación de token Bearer JWT", "responses": { "200": { "description": "Token válido" }, "401": { "description": "Token inválido o expirado" } } }
+    },
+    "/products": {
+      "get": { "summary": "Listado paginado de productos (límite máximo 50)", "responses": { "200": { "description": "Lista de productos" } } },
+      "post": { "summary": "Creación de producto (solo rol admin)", "responses": { "201": { "description": "Creado" }, "401": { "description": "No autenticado" }, "403": { "description": "Rol insuficiente" } } }
+    },
+    "/products/{id}": {
+      "get": { "summary": "Consulta de producto por identificador", "responses": { "200": { "description": "Producto" }, "404": { "description": "No encontrado" } } }
+    },
+    "/orders": {
+      "get": { "summary": "Listado paginado de órdenes del usuario autenticado", "responses": { "200": { "description": "Lista de órdenes" }, "401": { "description": "No autenticado" } } },
+      "post": { "summary": "Creación de orden validando producto en catalog-service", "responses": { "201": { "description": "Orden creada" }, "401": { "description": "No autenticado" } } }
+    },
+    "/orders/{id}": {
+      "get": { "summary": "Consulta de orden individual con validación de propiedad (BOLA)", "responses": { "200": { "description": "Orden" }, "403": { "description": "Prohibido" }, "404": { "description": "No encontrada" } } }
+    }
+  }
+}

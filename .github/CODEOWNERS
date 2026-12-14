@@ -1,0 +1,6 @@
+# Protección de archivos críticos del pipeline DevSecOps y modelo SEMMA (Sección 4.2 #9)
+/.github/workflows/ @arieleMM-dev
+/.github/devsecops/ @arieleMM-dev
+/.github/CODEOWNERS @arieleMM-dev
+/modeloSeguridad/ @arieleMM-dev
+/modelo_seguridad/ @arieleMM-dev

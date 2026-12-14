@@ -1,0 +1,22 @@
+{
+  "auto_discover": true,
+  "stages": {
+    "dev": {
+      "pruebas_integracion": [
+        "python -m unittest discover -s tests -p test_integration.py -v"
+      ]
+    },
+    "test": {
+      "pruebas_funcionales": [
+        "python -m unittest discover -s tests -p test_functional.py -v"
+      ],
+      "pruebas_api": [
+        "python -m unittest discover -s tests -p test_api_endpoints.py -v"
+      ],
+      "pruebas_autenticacion_autorizacion": [
+        "python -m unittest discover -s tests -p test_auth_authz.py -v"
+      ]
+    },
+    "main": {}
+  }
+}
