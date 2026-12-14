@@ -58,6 +58,14 @@ class OrderRepository:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    def search_by_status(self, status: str) -> list[dict]:
+        # Corrección Escenario E10: consulta SQL parametrizada (?) y límite acotado
+        rows = self._conn.execute(
+            "SELECT * FROM orders WHERE status = ? ORDER BY id ASC LIMIT ?",
+            (status, MAX_PAGE_SIZE),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
     def close(self) -> None:
         self._conn.close()
 
