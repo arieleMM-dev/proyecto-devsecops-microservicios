@@ -34,3 +34,5 @@ python -m unittest discover -s orders-service/tests -p "test_*.py" -v
 # Pruebas de integración, funcionales, API y autenticación/autorización
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
+
+- Validaci�n E01: flujo limpio feature/* -> dev.
