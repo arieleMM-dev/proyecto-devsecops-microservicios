@@ -91,10 +91,10 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number || '' }}
           SIMULATE_MODEL_FAILURE: ${{ vars.SIMULATE_MODEL_FAILURE || 'false' }}
         run: |
-          mkdir -p .devsecops-report
+          mkdir -p devsecops-report
           EXTRA_ARGS=""
           if [ "$SIMULATE_MODEL_FAILURE" = "true" ]; then
-            EXTRA_ARGS="--model-path .devsecops-report/modelo-inexistente-e08.json"
+            EXTRA_ARGS="--model-path devsecops-report/modelo-inexistente-e08.json"
           fi
 
           set +e
@@ -106,7 +106,7 @@ jobs:
               --commit "$HEAD_SHA" \
               --fail-on "$FAIL_ON_SEVERITIES" \
               --format json,html \
-              --output .devsecops-report \
+              --output devsecops-report \
               --replace $EXTRA_ARGS
             RC=$?
           else
@@ -114,14 +114,14 @@ jobs:
               --commit "$HEAD_SHA" \
               --fail-on "$FAIL_ON_SEVERITIES" \
               --format json,html \
-              --output .devsecops-report \
+              --output devsecops-report \
               --replace $EXTRA_ARGS
             RC=$?
           fi
           set -e
 
           echo "exit_code=$RC" >> "$GITHUB_OUTPUT"
-          META_RC="$RC"           META_REPO="${{ github.repository }}"           META_ACTOR="${{ github.actor }}"           META_PR="$PR_NUMBER"           META_COMMIT="$HEAD_SHA"           META_SRC="${{ needs.validar-ramas.outputs.source_branch }}"           META_DST="${{ needs.validar-ramas.outputs.target_branch }}"           META_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"           python -c "import json, os; open('.devsecops-report/meta.json', 'w', encoding='utf-8').write(json.dumps({'repository': os.environ['META_REPO'], 'actor': os.environ['META_ACTOR'], 'pr_number': os.environ['META_PR'], 'commit': os.environ['META_COMMIT'], 'source_branch': os.environ['META_SRC'], 'target_branch': os.environ['META_DST'], 'run_url': os.environ['META_URL'], 'exit_code': int(os.environ['META_RC'])}, ensure_ascii=False, indent=2))"
+          META_RC="$RC"           META_REPO="${{ github.repository }}"           META_ACTOR="${{ github.actor }}"           META_PR="$PR_NUMBER"           META_COMMIT="$HEAD_SHA"           META_SRC="${{ needs.validar-ramas.outputs.source_branch }}"           META_DST="${{ needs.validar-ramas.outputs.target_branch }}"           META_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"           python -c "import json, os; open('devsecops-report/meta.json', 'w', encoding='utf-8').write(json.dumps({'repository': os.environ['META_REPO'], 'actor': os.environ['META_ACTOR'], 'pr_number': os.environ['META_PR'], 'commit': os.environ['META_COMMIT'], 'source_branch': os.environ['META_SRC'], 'target_branch': os.environ['META_DST'], 'run_url': os.environ['META_URL'], 'exit_code': int(os.environ['META_RC'])}, ensure_ascii=False, indent=2))"
 
           echo "Código de salida del modelo SEMMA: $RC"
 
@@ -130,7 +130,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: reporte-seguridad-semma-${{ github.run_id }}
-          path: .devsecops-report/
+          path: devsecops-report/
+          include-hidden-files: true
           retention-days: 14
           if-no-files-found: warn
 
@@ -159,7 +160,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: reporte-seguridad-semma-${{ github.run_id }}
-          path: .devsecops-artifact
+          path: devsecops-artifact
         continue-on-error: true
 
       - name: Configurar Python 3.12
@@ -175,13 +176,13 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          if [ ! -f ".devsecops-artifact/analisis.json" ]; then
+          if [ ! -f "devsecops-artifact/analisis.json" ]; then
             echo "No se generó analisis.json (fallo preventivo código 2). El merge permanece bloqueado."
             exit 0
           fi
           modelo-seguridad notify-telegram \
-            --report .devsecops-artifact/analisis.json \
-            --meta .devsecops-artifact/meta.json \
+            --report devsecops-artifact/analisis.json \
+            --meta devsecops-artifact/meta.json \
             --soft-fail
 
   controles-dev:
@@ -262,21 +263,22 @@ jobs:
             echo "🚫 Hacia main únicamente se permite integración desde test (recibido: $SRC)."
             exit 1
           fi
-          mkdir -p .devsecops-report-final
+          mkdir -p devsecops-report-final
           modelo-seguridad scan . \
             --commit "$HEAD_SHA" \
             --fail-on "$FAIL_ON_SEVERITIES" \
             --format json,html \
-            --output .devsecops-report-final \
+            --output devsecops-report-final \
             --replace
-          modelo-seguridad run-stage --stage main . --report .devsecops-report-final/analisis.json
+          modelo-seguridad run-stage --stage main . --report devsecops-report-final/analisis.json
 
       - name: Guardar reporte final de liberación (MAIN)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: reporte-final-main-${{ github.run_id }}
-          path: .devsecops-report-final/
+          path: devsecops-report-final/
+          include-hidden-files: true
           retention-days: 30
           if-no-files-found: warn
 
