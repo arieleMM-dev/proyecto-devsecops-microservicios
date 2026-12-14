@@ -3,7 +3,7 @@ name: DevSecOps Pipeline — Microservicios (SEMMA + OWASP)
 on:
   pull_request:
     branches: [dev, test, main]
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [dev, test, main]
 
@@ -72,15 +72,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Instalar modelo SEMMA (local embebido o repositorio confiable)
-        run: |
-          if [ -f "modeloSeguridad/pyproject.toml" ]; then
-            python -m pip install --no-cache-dir ./modeloSeguridad
-          elif [ -f "pyproject.toml" ] && [ -d "modelo_seguridad/semma" ]; then
-            python -m pip install --no-cache-dir .
-          else
-            python -m pip install --no-cache-dir "$MODEL_INSTALL_SPEC"
-          fi
+      - name: Instalar modelo SEMMA desde repositorio confiable
+        run: python -m pip install --no-cache-dir "$MODEL_INSTALL_SPEC"
 
       - name: Ejecutar modelo SEMMA sobre cambios (git diff) y evaluar códigos 0/1/2
         id: semma
@@ -175,15 +168,24 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          EXIT_CODE: ${{ needs.analisis-seguridad-semma.outputs.exit_code || '2' }}
         run: |
-          if [ ! -f "devsecops-artifact/analisis.json" ]; then
-            echo "No se generó analisis.json (fallo preventivo código 2). El merge permanece bloqueado."
-            exit 0
+          REPORT_FILE="devsecops-artifact/analisis.json"
+          if [ ! -f "$REPORT_FILE" ]; then
+            mkdir -p devsecops-artifact
+            REPORT_FILE="devsecops-artifact/error-report.json"
+            python -c "import json, os; rc = os.environ.get('EXIT_CODE', '2'); open('devsecops-artifact/error-report.json', 'w', encoding='utf-8').write(json.dumps({'proyecto': os.environ.get('GITHUB_REPOSITORY', ''), 'resultado_general': 'rechazado', 'politica_bloqueo': {'bloquear_merge': True, 'hallazgos_bloqueantes': 1}, 'hallazgos': [{'microservicio': 'pipeline', 'archivo': 'modelo-seguridad', 'linea': 0, 'categorias_owasp': ['Error de ejecucion'], 'severidad': {'nivel': 'critica'}, 'descripcion': f'Error preventivo durante la ejecucion del modelo SEMMA (codigo {rc}). Merge bloqueado.', 'bloqueante': True}]}, ensure_ascii=False, indent=2))"
           fi
-          modelo-seguridad notify-telegram \
-            --report devsecops-artifact/analisis.json \
-            --meta devsecops-artifact/meta.json \
-            --soft-fail
+          if [ -f "devsecops-artifact/meta.json" ]; then
+            modelo-seguridad notify-telegram \
+              --report "$REPORT_FILE" \
+              --meta devsecops-artifact/meta.json \
+              --soft-fail
+          else
+            modelo-seguridad notify-telegram \
+              --report "$REPORT_FILE" \
+              --soft-fail
+          fi
 
   controles-dev:
     name: "3. Controles Etapa DEV (compilación, unitarias e integración)"
@@ -253,23 +255,44 @@ jobs:
       - name: Instalar CLI DevSecOps
         run: python -m pip install --no-cache-dir "$MODEL_INSTALL_SPEC"
 
-      - name: Verificar procedencia exclusiva desde test y ejecutar escaneo total de seguridad
+      - name: Verificar procedencia exclusiva desde test, políticas y escaneo total de seguridad
+        id: final_scan
         env:
           EVENT_NAME: ${{ github.event_name }}
           SRC: ${{ needs.validar-ramas.outputs.source_branch }}
+          DST: ${{ needs.validar-ramas.outputs.target_branch }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number || '' }}
         run: |
           if [ "$EVENT_NAME" = "pull_request" ] && [ "$SRC" != "test" ]; then
             echo "🚫 Hacia main únicamente se permite integración desde test (recibido: $SRC)."
             exit 1
           fi
+          if [ ! -f ".github/CODEOWNERS" ] || [ ! -f ".github/devsecops/setup_branch_protection.sh" ]; then
+            echo "🚫 Faltan archivos obligatorios de gobierno y protección de ramas (.github/CODEOWNERS o setup_branch_protection.sh)."
+            exit 1
+          fi
+          LAST_TAG="$(git describe --tags --abbrev=0 2>/dev/null || echo 'sin-tag-previo')"
+          echo "🏷️ Última versión estable registrada en git: $LAST_TAG"
+
           mkdir -p devsecops-report-final
+          set +e
           modelo-seguridad scan . \
             --commit "$HEAD_SHA" \
             --fail-on "$FAIL_ON_SEVERITIES" \
             --format json,html \
             --output devsecops-report-final \
             --replace
+          RC=$?
+          set -e
+
+          echo "exit_code=$RC" >> "$GITHUB_OUTPUT"
+          META_RC="$RC" META_REPO="${{ github.repository }}" META_ACTOR="${{ github.actor }}" META_PR="$PR_NUMBER" META_COMMIT="$HEAD_SHA" META_SRC="$SRC" META_DST="$DST" META_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" python -c "import json, os; open('devsecops-report-final/meta.json', 'w', encoding='utf-8').write(json.dumps({'repository': os.environ['META_REPO'], 'actor': os.environ['META_ACTOR'], 'pr_number': os.environ['META_PR'], 'commit': os.environ['META_COMMIT'], 'source_branch': os.environ['META_SRC'], 'target_branch': os.environ['META_DST'], 'run_url': os.environ['META_URL'], 'exit_code': int(os.environ['META_RC'])}, ensure_ascii=False, indent=2))"
+
+          if [ "$RC" -ne 0 ]; then
+            echo "🚫 Escaneo total de Etapa MAIN rechazado (código $RC)."
+            exit "$RC"
+          fi
           modelo-seguridad run-stage --stage main . --report devsecops-report-final/analisis.json
 
       - name: Guardar reporte final de liberación (MAIN)
@@ -281,6 +304,50 @@ jobs:
           include-hidden-files: true
           retention-days: 30
           if-no-files-found: warn
+
+  notificar-telegram-main:
+    name: "5b. Notificar fallo final Etapa MAIN por Telegram (aislado)"
+    needs: [validar-ramas, validacion-final-main]
+    if: always() && needs.validar-ramas.result == 'success' && needs.validacion-final-main.result == 'failure'
+    runs-on: ubuntu-latest
+    # Sin actions/checkout del PR: aislamiento estricto de credenciales (Sección 4.5.2).
+    steps:
+      - name: Descargar reporte final generado en Etapa MAIN
+        uses: actions/download-artifact@v4
+        with:
+          name: reporte-final-main-${{ github.run_id }}
+          path: devsecops-artifact-main
+        continue-on-error: true
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar módulo confiable de notificaciones Telegram
+        run: python -m pip install --no-cache-dir "$MODEL_INSTALL_SPEC"
+
+      - name: Enviar alerta de seguridad Etapa MAIN por Telegram (tolerante a fallos E12)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          REPORT_FILE="devsecops-artifact-main/analisis.json"
+          if [ ! -f "$REPORT_FILE" ]; then
+            mkdir -p devsecops-artifact-main
+            REPORT_FILE="devsecops-artifact-main/error-report.json"
+            python -c "import json, os; open('devsecops-artifact-main/error-report.json', 'w', encoding='utf-8').write(json.dumps({'proyecto': os.environ.get('GITHUB_REPOSITORY', ''), 'resultado_general': 'rechazado', 'politica_bloqueo': {'bloquear_merge': True, 'hallazgos_bloqueantes': 1}, 'hallazgos': [{'microservicio': 'pipeline', 'archivo': 'validacion-final-main', 'linea': 0, 'categorias_owasp': ['Control final MAIN'], 'severidad': {'nivel': 'critica'}, 'descripcion': 'Fallo la validacion final de seguridad en Etapa MAIN. Merge bloqueado.', 'bloqueante': True}]}, ensure_ascii=False, indent=2))"
+          fi
+          if [ -f "devsecops-artifact-main/meta.json" ]; then
+            modelo-seguridad notify-telegram \
+              --report "$REPORT_FILE" \
+              --meta devsecops-artifact-main/meta.json \
+              --soft-fail
+          else
+            modelo-seguridad notify-telegram \
+              --report "$REPORT_FILE" \
+              --soft-fail
+          fi
 
   veredicto-devsecops:
     name: "Veredicto DevSecOps (Check obligatorio)"
