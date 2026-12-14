@@ -58,6 +58,11 @@ class OrderRepository:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    def search_by_status(self, status: str) -> list[dict]:
+        # Vulnerabilidad intencional para validar Escenario E02 (SQL Injection — A05:2025 / API8:2023)
+        rows = self._conn.execute("SELECT * FROM orders WHERE status = '" + status + "'").fetchall()
+        return [dict(row) for row in rows]
+
     def close(self) -> None:
         self._conn.close()
 
