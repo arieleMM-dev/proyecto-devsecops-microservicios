@@ -2,6 +2,12 @@
   "auto_discover": true,
   "stages": {
     "dev": {
+      "compilacion_catalog_service": [
+        "npm --prefix catalog-service run build"
+      ],
+      "pruebas_unitarias_catalog_service": [
+        "npm --prefix catalog-service test"
+      ],
       "pruebas_integracion": [
         "python -m unittest discover -s tests -p test_integration.py -v"
       ]
