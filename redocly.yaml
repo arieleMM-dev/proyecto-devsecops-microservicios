@@ -6,4 +6,5 @@ rules:
   # Proyecto académico sin licencia de distribución declarada.
   info-license: off
   # Algunos endpoints públicos de solo lectura no exponen errores 4XX propios.
-  operation-4xx-response: off
+  # Se mantiene como advertencia, no como control deshabilitado.
+  operation-4xx-response: warn

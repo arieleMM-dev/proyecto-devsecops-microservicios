@@ -198,8 +198,7 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/LoginRequest" },
-              "example": { "username": "alice", "password": "una-clave-segura" }
+              "schema": { "$ref": "#/components/schemas/LoginRequest" }
             }
           }
         },
