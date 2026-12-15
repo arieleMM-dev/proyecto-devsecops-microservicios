@@ -57,12 +57,12 @@ class AuthUnitTest(unittest.TestCase):
         self.assertFalse(auth_app.verify_password(sample + "x", hashed))
 
     def test_password_verification_supports_legacy_costless_format(self) -> None:
-        sample = "clave-de-prueba"
+        sample = secrets.token_urlsafe(12)
         salt = b"0123456789abcdef"
         digest = hashlib.pbkdf2_hmac("sha256", sample.encode("utf-8"), salt, 120_000).hex()
         legacy_hash = f"pbkdf2_sha256${salt.hex()}${digest}"
         self.assertTrue(auth_app.verify_password(sample, legacy_hash))
-        self.assertFalse(auth_app.verify_password("incorrecta", legacy_hash))
+        self.assertFalse(auth_app.verify_password(secrets.token_urlsafe(12), legacy_hash))
 
     def test_pbkdf2_cost_is_bounded(self) -> None:
         with patch.dict(os.environ, {"PBKDF2_ITERATIONS": "1"}):
@@ -98,7 +98,8 @@ class AuthUnitTest(unittest.TestCase):
                 auth_app.issue_token("usr-alice", "customer")
 
     def test_login_rate_limit_and_request_id(self) -> None:
-        password = "clave-segura-de-prueba"
+        password = secrets.token_urlsafe(12)
+        bad_password = secrets.token_urlsafe(12)
         users = {
             "alice": {
                 "id": "usr-alice",
@@ -121,7 +122,7 @@ class AuthUnitTest(unittest.TestCase):
                 status, _, _ = _post_json(
                     port,
                     "/auth/login",
-                    {"username": "alice", "password": "incorrecta"},
+                    {"username": "alice", "password": bad_password},
                 )
                 self.assertEqual(status, 401)
 
@@ -140,7 +141,7 @@ class AuthUnitTest(unittest.TestCase):
                 status, _, response_headers = _post_json(
                     port,
                     "/auth/login",
-                    {"username": "alice", "password": "incorrecta"},
+                    {"username": "alice", "password": bad_password},
                 )
                 self.assertEqual(status, expected)
                 if expected == 429:
