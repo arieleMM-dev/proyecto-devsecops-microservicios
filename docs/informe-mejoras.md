@@ -91,7 +91,7 @@ npm --prefix catalog-service ci
 npm --prefix catalog-service run lint:api
 ```
 
-Resultado: **OpenAPI description is valid**. Evidencia textual: [openapi-lint.txt](evidencias/openapi-lint.txt).
+Resultado: **OpenAPI description is valid**. Redocly mantiene dos advertencias no bloqueantes sobre respuestas 4XX en endpoints públicos; la regla no está deshabilitada. Evidencia textual: [openapi-lint.txt](evidencias/openapi-lint.txt).
 
 ### 4.1 Evidencia de un endpoint en ejecución
 
