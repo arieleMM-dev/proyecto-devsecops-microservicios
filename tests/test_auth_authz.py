@@ -6,7 +6,7 @@ import base64
 import json
 import unittest
 
-from helpers import MicroservicesCluster, http_json
+from helpers import MicroservicesCluster, http_json, http_request
 
 
 class AuthAndAuthzTest(unittest.TestCase):
@@ -64,6 +64,25 @@ class AuthAndAuthzTest(unittest.TestCase):
         status, audited = http_json(f"{self.cluster.orders_url}/orders/{order['id']}", token=admin_token)
         self.assertEqual(status, 200)
         self.assertEqual(audited["id"], order["id"])
+
+    def test_order_list_is_isolated_per_user_and_preserves_request_id(self) -> None:
+        alice_token = self.cluster.login("alice", self.cluster.user_pwd)
+        bob_token = self.cluster.login("bob", self.cluster.user_pwd)
+
+        status, order, headers = http_request(
+            f"{self.cluster.orders_url}/orders",
+            method="POST",
+            body={"product_id": "prod-2", "quantity": 1},
+            token=alice_token,
+            request_id="orders-isolation-001",
+        )
+        self.assertEqual(status, 201)
+        self.assertEqual(headers.get("x-request-id"), "orders-isolation-001")
+
+        status, bob_orders = http_json(f"{self.cluster.orders_url}/orders", token=bob_token)
+        self.assertEqual(status, 200)
+        self.assertNotIn(order["id"], {item["id"] for item in bob_orders["items"]})
+        self.assertTrue(all(item["owner_id"] == "usr-bob" for item in bob_orders["items"]))
 
 
 if __name__ == "__main__":
