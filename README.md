@@ -72,14 +72,26 @@ Configurar los siguientes **Repository secrets** (nunca en el código fuente):
 
 | Tipo | Nombre | Descripción |
 | :--- | :--- | :--- |
-| Secret | `TELEGRAM_BOT_TOKEN` | Token del bot creado con `@BotFather` (con permisos mínimos en el grupo). |
-| Secret | `TELEGRAM_CHAT_ID` | Identificador del chat o grupo de desarrollo donde se reciben las alertas. |
+| Secret (obligatorio) | `TELEGRAM_BOT_TOKEN` | Token del bot creado con `@BotFather` (con permisos mínimos en el grupo). |
+| Secret (obligatorio) | `TELEGRAM_CHAT_ID` | Identificador del chat o grupo de desarrollo donde se reciben las alertas. |
+| Secret (opcional) | `TELEGRAM_DIRECT_CHAT_ID` | Identificador numérico de un chat privado de Telegram para recibir una copia directa de la alerta usando el mismo bot. |
 | Variable (opcional) | `SIMULATE_MODEL_FAILURE` | Establecer en `true` únicamente para probar el escenario `E08` (error del modelo código `2`) y luego restaurar a `false`. |
+
+#### 3.2.1. Obtención y configuración del secret opcional `TELEGRAM_DIRECT_CHAT_ID`
+Por política anti-spam de Telegram Bot API, un bot no puede enviar mensajes directamente a un número telefónico, sino al `chat_id` numérico de un chat privado previamente iniciado por el usuario. Para configurarlo:
+
+1. **Habilitar el chat con el bot:** desde la cuenta personal de Telegram, abrir el bot del proyecto (`DevSecOps Bot`) y enviar `/start`. *(Es normal que el bot no responda, ya que funciona únicamente como emisor desde GitHub Actions.)*
+2. **Obtener el `chat_id` personal:** buscar `@userinfobot` (o `@RawDataBot`) en el buscador general de Telegram, iniciar ese chat con `/start` y copiar el valor numérico de **`Id`** (solo dígitos, por ejemplo `1234567890`). Como alternativa, también puede leerse `chat.id` consultando el endpoint `getUpdates` del bot.
+3. **Registrar el secret en GitHub:** ir a `Settings -> Secrets and variables -> Actions -> Secrets` -> **New repository secret**:
+   - **Name:** `TELEGRAM_DIRECT_CHAT_ID`
+   - **Value:** el número de `Id` obtenido (sin espacios ni texto adicional).
+   - Mantener intactos `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` (grupo del equipo).
+4. **Comportamiento en el pipeline:** en los jobs aislados `2b` y `5b` de [.github/workflows/devsecops-pipeline.yml](.github/workflows/devsecops-pipeline.yml), tras notificar al grupo, el workflow verifica si `TELEGRAM_DIRECT_CHAT_ID` tiene valor; si está definido, envía una copia de la misma alerta estructurada al chat privado con `--soft-fail`, y si no existe, omite el paso sin afectar el flujo.
 
 **Medidas de seguridad aplicadas en notificaciones:**
 - Los jobs `notificar-telegram` y `notificar-telegram-main` no ejecutan `actions/checkout` del PR (aislamiento de secretos ante código no confiable).
 - Comunicación exclusivamente por HTTPS hacia `api.telegram.org`, sin fragmentos de código fuente ni credenciales en logs.
-- Bandera `--soft-fail` habilitada para garantizar que un fallo de Telegram se registre sin desbloquear el merge (`E12`).
+- Bandera `--soft-fail` habilitada tanto en el envío al grupo como en la copia privada para garantizar que un fallo de Telegram se registre sin desbloquear el merge (`E12`).
 
 ---
 
@@ -180,3 +192,4 @@ docker compose up --build
 | `E12` | Fallo al enviar notificación Telegram | Usar temporalmente un `TELEGRAM_CHAT_ID` inválido en PR vulnerable | Error registrado en logs (`--soft-fail`), merge sigue bloqueado |
 
 - Validación E01: flujo limpio `feature/* -> dev`.
+- Validación E08: simulación de fallo durante la ejecución del modelo SEMMA (código `2`).
