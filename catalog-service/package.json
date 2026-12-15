@@ -6,9 +6,13 @@
   "main": "server.js",
   "scripts": {
     "build": "node --check server.js",
-    "test": "node --test test/unit.test.js"
+    "test": "node --test test/unit.test.js",
+    "lint:api": "redocly lint ../docs/openapi.json --config ../redocly.yaml"
   },
   "engines": {
     "node": ">=20.0.0"
+  },
+  "devDependencies": {
+    "@redocly/cli": "^2.92.0"
   }
 }

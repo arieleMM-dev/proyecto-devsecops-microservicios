@@ -1,0 +1,10 @@
+extends:
+  - recommended
+rules:
+  # El contrato documenta ejecución local; no se publica un servidor de producción.
+  no-server-example.com: off
+  # Proyecto académico sin licencia de distribución declarada.
+  info-license: off
+  # Algunos endpoints públicos de solo lectura no exponen errores 4XX propios.
+  # Se mantiene como advertencia, no como control deshabilitado.
+  operation-4xx-response: warn

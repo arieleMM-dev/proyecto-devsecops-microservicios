@@ -2,32 +2,383 @@
   "openapi": "3.0.3",
   "info": {
     "title": "ShopLite Microservices API",
-    "version": "1.0.0",
-    "description": "Contrato API consolidado de los 3 microservicios (auth-service, catalog-service y orders-service)."
+    "version": "1.1.0",
+    "description": "Contrato consolidado de auth-service, catalog-service y orders-service. Las operaciones protegidas usan JWT Bearer; las respuestas incluyen X-Request-ID para trazabilidad."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8001",
+      "description": "Servidor local por defecto (auth-service); las demás operaciones indican su servidor."
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Token emitido por POST /auth/login. Algoritmo HS256, expiración, issuer y audience validados por auth-service."
+      }
+    },
+    "parameters": {
+      "RequestId": {
+        "name": "X-Request-ID",
+        "in": "header",
+        "required": false,
+        "description": "Identificador de correlación opcional; si no cumple el formato se genera uno.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]{1,64}$",
+          "example": "req-2026-0001"
+        }
+      },
+      "Limit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "Cantidad máxima de elementos; el servidor limita el valor a 50.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "default": 20
+        }
+      }
+    },
+    "schemas": {
+      "Health": {
+        "type": "object",
+        "required": ["service", "status"],
+        "properties": {
+          "service": { "type": "string", "example": "catalog-service" },
+          "status": { "type": "string", "enum": ["ok"] }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["username", "password"],
+        "properties": {
+          "username": { "type": "string", "minLength": 1, "maxLength": 80, "example": "alice" },
+          "password": { "type": "string", "minLength": 1, "maxLength": 256, "format": "password" }
+        }
+      },
+      "TokenResponse": {
+        "type": "object",
+        "required": ["access_token", "token_type", "role"],
+        "properties": {
+          "access_token": { "type": "string", "description": "JWT HS256 con expiración." },
+          "token_type": { "type": "string", "enum": ["bearer"] },
+          "role": { "type": "string", "enum": ["admin", "customer"] }
+        }
+      },
+      "VerifyResponse": {
+        "type": "object",
+        "required": ["valid", "sub", "role"],
+        "properties": {
+          "valid": { "type": "boolean", "enum": [true] },
+          "sub": { "type": "string", "example": "usr-alice" },
+          "role": { "type": "string", "enum": ["admin", "customer"] }
+        }
+      },
+      "Product": {
+        "type": "object",
+        "required": ["id", "name", "price", "stock"],
+        "properties": {
+          "id": { "type": "string", "example": "prod-1" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "price": { "type": "number", "format": "double", "minimum": 0, "exclusiveMinimum": true, "maximum": 1000000 },
+          "stock": { "type": "integer", "minimum": 0, "maximum": 1000000 }
+        }
+      },
+      "ProductInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "price"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 80, "example": "SSD NVMe 1TB" },
+          "price": { "type": "number", "format": "double", "minimum": 0, "exclusiveMinimum": true, "maximum": 1000000, "example": 99.5 },
+          "stock": { "type": "integer", "minimum": 0, "maximum": 1000000, "default": 1 }
+        }
+      },
+      "ProductList": {
+        "type": "object",
+        "required": ["items", "limit", "total"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/Product" } },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 50 },
+          "total": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "OrderInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["product_id", "quantity"],
+        "properties": {
+          "product_id": { "type": "string", "minLength": 1, "maxLength": 120, "example": "prod-1" },
+          "quantity": { "type": "integer", "minimum": 1, "maximum": 100, "example": 2 }
+        }
+      },
+      "Order": {
+        "type": "object",
+        "required": ["id", "owner_id", "product_id", "quantity", "unit_price", "total", "status"],
+        "properties": {
+          "id": { "type": "integer", "minimum": 1 },
+          "owner_id": { "type": "string", "example": "usr-alice" },
+          "product_id": { "type": "string", "example": "prod-1" },
+          "quantity": { "type": "integer", "minimum": 1, "maximum": 100 },
+          "unit_price": { "type": "number", "format": "double", "minimum": 0, "exclusiveMinimum": true },
+          "total": { "type": "number", "format": "double", "minimum": 0 },
+          "status": { "type": "string", "enum": ["confirmed"] }
+        }
+      },
+      "OrderList": {
+        "type": "object",
+        "required": ["items", "limit"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/Order" } },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 50 }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": { "type": "string", "example": "Solicitud inválida" }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Datos de entrada inválidos.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "Unauthorized": {
+        "description": "Autenticación requerida o token inválido/expirado.",
+        "headers": {
+          "X-Request-ID": { "schema": { "type": "string" } }
+        },
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "Forbidden": {
+        "description": "El rol o propietario no permite ejecutar la operación.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "NotFound": {
+        "description": "Recurso no encontrado.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      }
+    }
   },
   "paths": {
     "/health": {
-      "get": { "summary": "Verificación de salud de los microservicios", "responses": { "200": { "description": "OK" } } }
+      "get": {
+        "summary": "Verificación de salud de un microservicio",
+        "operationId": "getHealth",
+        "security": [],
+        "description": "Disponible en los puertos 8001, 8002 y 8003 de auth, catalog y orders respectivamente.",
+        "parameters": [{ "$ref": "#/components/parameters/RequestId" }],
+        "responses": {
+          "200": {
+            "description": "Servicio disponible.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Health" } } }
+          }
+        }
+      }
     },
     "/auth/login": {
-      "post": { "summary": "Autenticación con usuario y contraseña (emite JWT HS256)", "responses": { "200": { "description": "Token emitido" }, "401": { "description": "Credenciales inválidas" } } }
+      "post": {
+        "summary": "Autenticación con usuario y contraseña",
+        "operationId": "login",
+        "security": [],
+        "description": "Emite un JWT HS256. Los intentos fallidos se limitan por IP; el bloqueo temporal devuelve 429.",
+        "servers": [{ "url": "http://localhost:8001" }],
+        "parameters": [{ "$ref": "#/components/parameters/RequestId" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LoginRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Token emitido.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TokenResponse" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "429": {
+            "description": "Demasiados intentos fallidos.",
+            "headers": {
+              "Retry-After": { "schema": { "type": "integer", "minimum": 1 } }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      }
     },
     "/auth/verify": {
-      "post": { "summary": "Validación de token Bearer JWT", "responses": { "200": { "description": "Token válido" }, "401": { "description": "Token inválido o expirado" } } }
+      "post": {
+        "summary": "Validación de token Bearer JWT",
+        "operationId": "verifyToken",
+        "servers": [{ "url": "http://localhost:8001" }],
+        "parameters": [{ "$ref": "#/components/parameters/RequestId" }],
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Token válido.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/VerifyResponse" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
     },
     "/products": {
-      "get": { "summary": "Listado paginado de productos (límite máximo 50)", "responses": { "200": { "description": "Lista de productos" } } },
-      "post": { "summary": "Creación de producto (solo rol admin)", "responses": { "201": { "description": "Creado" }, "401": { "description": "No autenticado" }, "403": { "description": "Rol insuficiente" } } }
+      "get": {
+        "summary": "Listado paginado de productos",
+        "operationId": "listProducts",
+        "security": [],
+        "servers": [{ "url": "http://localhost:8002" }],
+        "parameters": [
+          { "$ref": "#/components/parameters/RequestId" },
+          { "$ref": "#/components/parameters/Limit" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de productos.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductList" } } }
+          }
+        }
+      },
+      "post": {
+        "summary": "Creación de producto (solo rol admin)",
+        "operationId": "createProduct",
+        "servers": [{ "url": "http://localhost:8002" }],
+        "parameters": [{ "$ref": "#/components/parameters/RequestId" }],
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ProductInput" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Producto creado.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Product" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
     },
     "/products/{id}": {
-      "get": { "summary": "Consulta de producto por identificador", "responses": { "200": { "description": "Producto" }, "404": { "description": "No encontrado" } } }
+      "get": {
+        "summary": "Consulta de producto por identificador",
+        "operationId": "getProduct",
+        "security": [],
+        "servers": [{ "url": "http://localhost:8002" }],
+        "parameters": [
+          { "$ref": "#/components/parameters/RequestId" },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Producto encontrado.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Product" } } }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
     },
     "/orders": {
-      "get": { "summary": "Listado paginado de órdenes del usuario autenticado", "responses": { "200": { "description": "Lista de órdenes" }, "401": { "description": "No autenticado" } } },
-      "post": { "summary": "Creación de orden validando producto en catalog-service", "responses": { "201": { "description": "Orden creada" }, "401": { "description": "No autenticado" } } }
+      "get": {
+        "summary": "Listado paginado de órdenes del usuario autenticado",
+        "operationId": "listOrders",
+        "description": "Un administrador recibe todas las órdenes; un cliente solo las propias.",
+        "servers": [{ "url": "http://localhost:8003" }],
+        "parameters": [
+          { "$ref": "#/components/parameters/RequestId" },
+          { "$ref": "#/components/parameters/Limit" }
+        ],
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Lista de órdenes.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OrderList" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "post": {
+        "summary": "Creación de orden validando producto y stock en catalog-service",
+        "operationId": "createOrder",
+        "servers": [{ "url": "http://localhost:8003" }],
+        "parameters": [{ "$ref": "#/components/parameters/RequestId" }],
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/OrderInput" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Orden creada.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Order" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": {
+            "description": "Stock insuficiente para la cantidad solicitada.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "502": {
+            "description": "Respuesta inválida de catalog-service.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      }
     },
     "/orders/{id}": {
-      "get": { "summary": "Consulta de orden individual con validación de propiedad (BOLA)", "responses": { "200": { "description": "Orden" }, "403": { "description": "Prohibido" }, "404": { "description": "No encontrada" } } }
+      "get": {
+        "summary": "Consulta de orden individual con validación de propiedad",
+        "operationId": "getOrder",
+        "servers": [{ "url": "http://localhost:8003" }],
+        "parameters": [
+          { "$ref": "#/components/parameters/RequestId" },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "minimum": 1 }
+          }
+        ],
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Orden encontrada y autorizada.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Order" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
     }
   }
 }
