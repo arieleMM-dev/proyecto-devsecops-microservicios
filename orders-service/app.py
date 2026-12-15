@@ -76,12 +76,6 @@ class OrderRepository:
             ).fetchall()
             return [dict(row) for row in rows]
 
-    def search_by_product(self, product_id: str) -> list[dict]:
-        with self._lock:
-           query = f"SELECT * FROM orders WHERE product_id = '{product_id}'"
-           rows = self._conn.execute(query).fetchall()
-           return [dict(row) for row in rows]            
-
     def close(self) -> None:
         with self._lock:
             self._conn.close()
