@@ -1,7 +1,9 @@
 // Ejemplos API Security Top 10:2023
-
+// EJEMPLOS
 // 1. API1 Broken Object Level Authorization (BOLA)
 // No verifica que el objeto pertenezca al usuario.
+Order getOrder(int orderId, User user) { return db.findOrder(orderId); }
+
 Order getOrder(int orderId, User user) { return db.findOrder(orderId); }
 
 // 2. API2 Broken Authentication
