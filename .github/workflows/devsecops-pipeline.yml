@@ -47,7 +47,11 @@ jobs:
             echo "source_branch=$HEAD_REF" >> "$GITHUB_OUTPUT"
             echo "target_branch=$BASE_REF" >> "$GITHUB_OUTPUT"
             echo "stage=$BASE_REF" >> "$GITHUB_OUTPUT"
-            modelo-seguridad check-branch --source "$HEAD_REF" --target "$BASE_REF"
+            if [ "$BASE_REF" = "dev" ] && [[ "$HEAD_REF" == dependabot/* ]]; then
+              echo "PR automático de Dependabot autorizado hacia dev."
+            else
+              modelo-seguridad check-branch --source "$HEAD_REF" --target "$BASE_REF"
+            fi
           else
             echo "source_branch=$REF_NAME" >> "$GITHUB_OUTPUT"
             echo "target_branch=$REF_NAME" >> "$GITHUB_OUTPUT"
