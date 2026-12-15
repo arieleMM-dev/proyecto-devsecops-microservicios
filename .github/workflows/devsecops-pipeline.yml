@@ -150,7 +150,7 @@ jobs:
     # Sin actions/checkout del PR: el código no confiable de la PR nunca tiene acceso a los GitHub Secrets.
     steps:
       - name: Descargar reporte generado por el modelo SEMMA
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: reporte-seguridad-semma-${{ github.run_id }}
           path: devsecops-artifact
@@ -343,7 +343,7 @@ jobs:
     # Sin actions/checkout del PR: aislamiento estricto de credenciales (Sección 4.5.2).
     steps:
       - name: Descargar reporte final generado en Etapa MAIN
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: reporte-final-main-${{ github.run_id }}
           path: devsecops-artifact-main
