@@ -44,8 +44,8 @@ flowchart TB
     subgraph Ext["Servicios externos y artefactos"]
         ML["Repo modelo SEMMA: arieleMM-dev/modelo-seguridad-semma"]
         ART["Artefactos GitHub Actions: analisis.json, analisis.html, meta.json"]
-        SEC["GitHub Secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID"]
-        TG["Telegram Bot API (HTTPS) -> Grupo del equipo"]
+        SEC["GitHub Secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, TELEGRAM_DIRECT_CHAT_ID (opcional)"]
+        TG["Telegram Bot API (HTTPS) -> Grupo del equipo + Chat privado opcional"]
     end
 
     GH -- "pull_request / push" --> J1
@@ -102,6 +102,7 @@ flowchart LR
 
 ## 4. Aislamiento de credenciales y trazabilidad
 
-- **Separación de privilegios en GitHub Actions:** los jobs `notificar-telegram` y `notificar-telegram-main` no ejecutan `actions/checkout` del código de la Pull Request, por lo que código no confiable nunca accede a `TELEGRAM_BOT_TOKEN` ni `TELEGRAM_CHAT_ID`.
+- **Separación de privilegios en GitHub Actions:** los jobs `notificar-telegram` y `notificar-telegram-main` no ejecutan `actions/checkout` del código de la Pull Request, por lo que código no confiable nunca accede a `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` ni `TELEGRAM_DIRECT_CHAT_ID`.
+- **Notificación dual opcional:** con un único bot (`TELEGRAM_BOT_TOKEN`), las alertas se envían obligatoriamente al grupo del equipo (`TELEGRAM_CHAT_ID`) y, cuando `TELEGRAM_DIRECT_CHAT_ID` está configurado en GitHub Secrets, también se envía una copia directa al chat privado previamente habilitado con `/start`.
 - **Bloqueo independiente de notificaciones (`E12`):** los envíos a Telegram usan `--soft-fail`; ante fallos de red o credenciales, el incidente queda registrado en logs sin desbloquear el merge.
 - **Trazabilidad:** cada ejecución guarda `analisis.json`, `analisis.html` y `meta.json` (commit, actor, PR, ramas origen/destino y URL de ejecución) como artefactos en GitHub Actions.
