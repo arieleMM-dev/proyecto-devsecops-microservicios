@@ -83,7 +83,11 @@ class AuthUnitTest(unittest.TestCase):
         self.assertEqual(claims["aud"], auth_app.JWT_AUDIENCE)
 
         head, body, sig = token.split(".")
-        tampered = f"{head}.{body}.{sig[:-2]}AA"
+        # Alterar un byte real de la firma evita un falso positivo si ya terminaba en "AA".
+        sig_bytes = bytearray(auth_app._b64url_decode(sig))
+        sig_bytes[0] ^= 0x01
+        tampered_sig = auth_app._b64url_encode(bytes(sig_bytes))
+        tampered = f"{head}.{body}.{tampered_sig}"
         self.assertIsNone(auth_app.verify_token(tampered))
 
     def test_expired_jwt_is_rejected(self) -> None:
