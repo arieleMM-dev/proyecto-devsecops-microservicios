@@ -3,45 +3,90 @@ services:
     build:
       context: ./auth-service
     ports:
-      - "8001:8001"
+      - "${AUTH_HOST_PORT:-8001}:8001"
     environment:
       HOST: "0.0.0.0"
       PORT: "8001"
       JWT_SECRET: "${JWT_SECRET}"
+      JWT_ISSUER: "shoplite-auth"
+      JWT_AUDIENCE: "shoplite-api"
+      PBKDF2_ITERATIONS: "600000"
       SEED_ADMIN_PASSWORD: "${SEED_ADMIN_PASSWORD}"
       SEED_USER_PASSWORD: "${SEED_USER_PASSWORD}"
     security_opt:
       - no-new-privileges:true
     read_only: true
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)"
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
 
   catalog-service:
     build:
       context: ./catalog-service
     ports:
-      - "8002:8002"
+      - "${CATALOG_HOST_PORT:-8002}:8002"
     environment:
       HOST: "0.0.0.0"
       PORT: "8002"
       AUTH_SERVICE_URL: "http://auth-service:8001"
     depends_on:
-      - auth-service
+      auth-service:
+        condition: service_healthy
     security_opt:
       - no-new-privileges:true
     read_only: true
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8002/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
 
   orders-service:
     build:
       context: ./orders-service
     ports:
-      - "8003:8003"
+      - "${ORDERS_HOST_PORT:-8003}:8003"
     environment:
       HOST: "0.0.0.0"
       PORT: "8003"
       AUTH_SERVICE_URL: "http://auth-service:8001"
       CATALOG_SERVICE_URL: "http://catalog-service:8002"
+      ORDERS_DB_PATH: "/data/orders.db"
     depends_on:
-      - auth-service
-      - catalog-service
+      auth-service:
+        condition: service_healthy
+      catalog-service:
+        condition: service_healthy
     security_opt:
       - no-new-privileges:true
     read_only: true
+    restart: unless-stopped
+    volumes:
+      - orders-data:/data
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health', timeout=2)"
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  orders-data:

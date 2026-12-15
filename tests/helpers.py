@@ -34,7 +34,14 @@ def _free_port() -> int:
 _DIRECT_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
-def http_json(url: str, *, method: str = "GET", body: dict | None = None, token: str | None = None) -> tuple[int, dict]:
+def http_request(
+    url: str,
+    *,
+    method: str = "GET",
+    body: dict | None = None,
+    token: str | None = None,
+    request_id: str | None = None,
+) -> tuple[int, dict, dict[str, str]]:
     headers = {"Accept": "application/json"}
     data = None
     if body is not None:
@@ -42,18 +49,33 @@ def http_json(url: str, *, method: str = "GET", body: dict | None = None, token:
         headers["Content-Type"] = "application/json"
     if token:
         headers["Authorization"] = f"Bearer {token}"
+    if request_id:
+        headers["X-Request-ID"] = request_id
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
         with _DIRECT_OPENER.open(req, timeout=5) as resp:
-            return resp.status, json.loads(resp.read().decode("utf-8"))
+            response_headers = {key.lower(): value for key, value in resp.headers.items()}
+            return resp.status, json.loads(resp.read().decode("utf-8")), response_headers
     except urllib.error.HTTPError as exc:
         payload = exc.read().decode("utf-8", errors="replace")
+        response_headers = {key.lower(): value for key, value in exc.headers.items()}
         exc.close()
         try:
             parsed = json.loads(payload)
         except json.JSONDecodeError:
             parsed = {"raw": payload}
-        return exc.code, parsed
+        return exc.code, parsed, response_headers
+
+
+def http_json(
+    url: str,
+    *,
+    method: str = "GET",
+    body: dict | None = None,
+    token: str | None = None,
+) -> tuple[int, dict]:
+    status, payload, _ = http_request(url, method=method, body=body, token=token)
+    return status, payload
 
 
 class MicroservicesCluster:
@@ -138,6 +160,9 @@ class MicroservicesCluster:
         if self._orders_srv is not None:
             self._orders_srv.shutdown()
             self._orders_srv.server_close()
+            repository = getattr(self._orders_srv, "repository", None)
+            if repository is not None:
+                repository.close()
         if self._auth_srv is not None:
             self._auth_srv.shutdown()
             self._auth_srv.server_close()

@@ -6,6 +6,7 @@ Proyecto políglota basado en **3 microservicios independientes** diseñado para
 - **Repositorio del modelo de minería de datos (SEMMA):** `https://github.com/arieleMM-dev/modelo-seguridad-semma`
 - **Diagrama de arquitectura de la solución:** [docs/arquitectura.md](docs/arquitectura.md)
 - **Especificación OpenAPI:** [docs/openapi.json](docs/openapi.json)
+- **Informe de mejoras y evidencias:** [docs/informe-mejoras.md](docs/informe-mejoras.md)
 
 ---
 
@@ -13,9 +14,9 @@ Proyecto políglota basado en **3 microservicios independientes** diseñado para
 
 | Microservicio | Tecnología | Puerto | Responsabilidad y controles de seguridad |
 | :--- | :--- | :---: | :--- |
-| `auth-service/` | Python 3.12 | `8001` | Emisión y verificación de JWT (`HS256` con expiración y `hmac.compare_digest`), hash `PBKDF2-SHA256`, secreto `JWT_SECRET` por variable de entorno. |
-| `catalog-service/` | Node.js 22 | `8002` | Catálogo de productos con paginación acotada (`limit <= 50`), validación de entrada y control de rol `admin` (prevención de BFLA) en `POST /products`. |
-| `orders-service/` | Python 3.12 + SQLite | `8003` | Gestión de órdenes con consultas SQL parametrizadas (`?`), validación de propiedad por usuario (prevención de BOLA/IDOR) y comunicación interna validada con `auth-service` y `catalog-service`. |
+| `auth-service/` | Python 3.12 | `8001` | JWT `HS256` con expiración, `issuer`, `audience` y validación `hmac.compare_digest`; hash `PBKDF2-SHA256` configurable, limitación de intentos de login y `X-Request-ID`. |
+| `catalog-service/` | Node.js 22 | `8002` | Catálogo con paginación acotada (`limit <= 50`), validación estricta de productos, control de rol `admin` (prevención de BFLA), identificadores UUID y apagado graceful. |
+| `orders-service/` | Python 3.12 + SQLite | `8003` | Órdenes con SQL parametrizado, prevención de BOLA/IDOR, validación de stock, escrituras serializadas, persistencia configurable por `ORDERS_DB_PATH` y trazabilidad por solicitud. |
 
 ---
 
@@ -36,10 +37,12 @@ cd proyecto-devsecops-microservicios
 cp .env.example .env
 ```
 
-Para ejecutar el escáner SEMMA localmente (opcional):
+Antes de iniciar sesión, reemplace los valores de `.env`. `JWT_SECRET` debe tener al menos 16 caracteres (se recomiendan 32 o más); los valores de ejemplo son solo marcadores y no secretos reales. La autenticación incorpora `issuer`/`audience`, coste PBKDF2 configurable (`PBKDF2_ITERATIONS`, valor por defecto `600000`) y bloqueo temporal tras intentos fallidos (`429` con `Retry-After`).
+
+Para ejecutar el escáner SEMMA localmente (opcional, versión fijada por commit para builds reproducibles):
 
 ```bash
-python3 -m pip install "git+https://github.com/arieleMM-dev/modelo-seguridad-semma.git@main"
+python3 -m pip install "git+https://github.com/arieleMM-dev/modelo-seguridad-semma.git@b66f1151548e2677cb9ef125e0ac98337d3640c3"
 ```
 
 ---
@@ -157,6 +160,10 @@ python3 -m unittest discover -s orders-service/tests -p "test_*.py" -v
 
 # Pruebas de integración, funcionales, API y autenticación/autorización
 python3 -m unittest discover -s tests -p "test_*.py" -v
+
+# Validación del contrato OpenAPI (instala el validador fijado en package-lock)
+npm --prefix catalog-service ci
+npm --prefix catalog-service run lint:api
 ```
 
 ### Escaneo local con el modelo SEMMA
@@ -168,9 +175,13 @@ modelo-seguridad scan . --fail-on critica,alta --format json,html --output devse
 ### Levantar los 3 microservicios con Docker Compose
 
 ```bash
-# Asegúrese de definir JWT_SECRET en .env
+# Asegúrese de definir JWT_SECRET y las contraseñas semilla en .env
 docker compose up --build
 ```
+
+Los tres servicios declaran healthchecks y los dependientes esperan a que autenticación y catálogo estén saludables. Las órdenes se guardan en el volumen `orders-data` (`ORDERS_DB_PATH=/data/orders.db`), por lo que sobreviven a reinicios del contenedor. Para una prueba desechable puede eliminarse con `docker compose down -v`.
+
+Las respuestas incluyen `X-Request-ID`; si el cliente envía un valor válido se propaga entre servicios y, en caso contrario, se genera uno automáticamente. No se registran tokens ni contraseñas en este identificador.
 
 ---
 
@@ -184,12 +195,23 @@ docker compose up --build
 | `E04` | PR `feature/* -> main` | Abrir PR directo a `main` | Job 1 falla e impide merge |
 | `E05` | PR `dev -> main` | Abrir PR saltando `test` | Job 1 falla e impide merge |
 | `E06` | PR `dev -> test` válida | Promover cambios integrados de `dev` a `test` | Controles `DEV` + `TEST` exitosos, promoción habilitada |
-| `E07` | PR `test -> main` válida | Promover cambios validados de `test` a `main` | Escaneo total exitoso, merge habilitado y tag estable (`v1.0.0`) |
+| `E07` | PR `test -> main` válida | Promover cambios validados de `test` a `main` | Escaneo total exitoso, merge habilitado y liberación etiquetada manualmente |
 | `E08` | Fallo de ejecución del modelo | Activar variable `SIMULATE_MODEL_FAILURE=true` en una PR | Código `2`, bloqueo preventivo del merge y alerta en Telegram |
 | `E09` | Fallo en pruebas automatizadas | Romper una prueba unitaria sin vulnerabilidades | Job `DEV`/`TEST` falla y bloquea el merge |
 | `E10` | Corrección y nuevo commit | Corregir vulnerabilidad en la misma rama `feature/*` y hacer `push` | Reejecución automática del pipeline en verde |
 | `E11` | `push` directo a rama protegida | Ejecutar `git push origin dev` (o `test`/`main`) | Operación rechazada por Branch Protection |
 | `E12` | Fallo al enviar notificación Telegram | Usar temporalmente un `TELEGRAM_CHAT_ID` inválido en PR vulnerable | Error registrado en logs (`--soft-fail`), merge sigue bloqueado |
+
+### Publicar una versión estable después de integrar en `main`
+
+```bash
+git switch main
+git pull origin main
+git tag -a v1.1.0 -m "ShopLite Microservices v1.1.0"
+git push origin v1.1.0
+```
+
+El pipeline valida la liberación, pero la creación del tag se mantiene como una acción humana explícita para evitar publicaciones accidentales.
 
 - Validación E01: flujo limpio `feature/* -> dev`.
 - Validación E08: simulación de fallo durante la ejecución del modelo SEMMA (código `2`).
