@@ -11,6 +11,7 @@ import threading
 import urllib.error
 import urllib.parse
 import urllib.request
+from contextlib import suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MAX_PAGE_SIZE = 50
@@ -293,10 +294,7 @@ if __name__ == "__main__":
         host=os.environ.get("HOST", "0.0.0.0"),
         port=int(os.environ.get("PORT", "8003")),
     )
-    try:
+    with suppress(KeyboardInterrupt):
         srv.serve_forever()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        srv.server_close()
-        srv.repository.close()  # type: ignore[attr-defined]
+    srv.server_close()
+    srv.repository.close()  # type: ignore[attr-defined]
