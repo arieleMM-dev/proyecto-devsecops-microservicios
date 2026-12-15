@@ -71,9 +71,9 @@ flowchart LR
     AUTH["auth-service (Python 3.12 · :8001)<br/>JWT HS256 + PBKDF2-SHA256"]
     CAT["catalog-service (Node.js 22 · :8002)<br/>Paginación acotada + Control admin (BFLA)"]
     ORD["orders-service (Python 3.12 + SQLite · :8003)<br/>SQL parametrizado + Propiedad (BOLA/IDOR)"]
-    DB[("SQLite local<br/>(orders-service)")]
+    DB[("SQLite en volumen<br/>orders-data")]
 
-    CLI -- "POST /auth/login, GET /auth/verify" --> AUTH
+    CLI -- "POST /auth/login, POST /auth/verify" --> AUTH
     CLI -- "GET/POST /products" --> CAT
     CLI -- "GET/POST /orders" --> ORD
     CAT -- "Validación de token y rol" --> AUTH

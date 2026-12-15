@@ -1,0 +1,40 @@
+﻿=== auth-service: pruebas unitarias y seguridad ===
+test_expired_jwt_is_rejected (test_unit_auth.AuthUnitTest.test_expired_jwt_is_rejected) ... ok
+test_jwt_issue_verify_and_tamper_rejection (test_unit_auth.AuthUnitTest.test_jwt_issue_verify_and_tamper_rejection) ... ok
+test_login_rate_limit_and_request_id (test_unit_auth.AuthUnitTest.test_login_rate_limit_and_request_id) ... ok
+test_password_hashing_and_verification (test_unit_auth.AuthUnitTest.test_password_hashing_and_verification) ... ok
+test_password_verification_supports_legacy_costless_format (test_unit_auth.AuthUnitTest.test_password_verification_supports_legacy_costless_format) ... ok
+test_pbkdf2_cost_is_bounded (test_unit_auth.AuthUnitTest.test_pbkdf2_cost_is_bounded) ... ok
+test_short_jwt_secret_fails_closed (test_unit_auth.AuthUnitTest.test_short_jwt_secret_fails_closed) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.027s
+
+OK
+
+=== orders-service: pruebas unitarias, persistencia y concurrencia ===
+test_repository_parameterized_queries_and_ownership_policy (test_unit_orders.OrdersUnitTest.test_repository_parameterized_queries_and_ownership_policy) ... ok
+test_repository_persists_to_file_and_serializes_concurrent_writes (test_unit_orders.OrdersUnitTest.test_repository_persists_to_file_and_serializes_concurrent_writes) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.352s
+
+OK
+
+=== catalog-service: pruebas unitarias y autorización ===
+
+> catalog-service@1.0.0 test
+> node --test test/unit.test.js
+
+✔ catalog-service: health, paginación y request-id (78.4449ms)
+✔ catalog-service: autenticación, autorización y validación estricta de productos (41.7462ms)
+✔ catalog-service: una URL de auth inválida no interrumpe el proceso (3.9193ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 245.5189
+

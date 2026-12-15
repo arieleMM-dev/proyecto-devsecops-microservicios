@@ -1,0 +1,10 @@
+﻿
+> catalog-service@1.0.0 lint:api
+> redocly lint ../docs/openapi.json --config ../redocly.yaml
+
+validating ..\docs\openapi.json...
+..\docs\openapi.json: validated in 64ms
+
+Woohoo! Your API description is valid. 🎉
+
+

@@ -1,0 +1,4 @@
+﻿SERVICE           STATUS                    PORTS
+auth-service      Up 56 seconds (healthy)   0.0.0.0:18001->8001/tcp, [::]:18001->8001/tcp
+catalog-service   Up 50 seconds (healthy)   0.0.0.0:18002->8002/tcp, [::]:18002->8002/tcp
+orders-service    Up 34 seconds (healthy)   0.0.0.0:18003->8003/tcp, [::]:18003->8003/tcp

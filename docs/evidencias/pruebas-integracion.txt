@@ -1,0 +1,16 @@
+﻿=== Pruebas de integración, funcionales, API y autenticación/autorización ===
+test_health_headers_and_catalog_pagination_contract (test_api_endpoints.ApiEndpointsTest.test_health_headers_and_catalog_pagination_contract) ... ok
+test_openapi_contract_has_schemas_security_and_error_responses (test_api_endpoints.ApiEndpointsTest.test_openapi_contract_has_schemas_security_and_error_responses) ... ok
+test_order_input_validation_stock_and_missing_product (test_api_endpoints.ApiEndpointsTest.test_order_input_validation_stock_and_missing_product) ... ok
+test_bfla_customer_cannot_create_catalog_products (test_auth_authz.AuthAndAuthzTest.test_bfla_customer_cannot_create_catalog_products) ... ok
+test_bola_customer_cannot_read_another_users_order (test_auth_authz.AuthAndAuthzTest.test_bola_customer_cannot_read_another_users_order) ... ok
+test_order_list_is_isolated_per_user_and_preserves_request_id (test_auth_authz.AuthAndAuthzTest.test_order_list_is_isolated_per_user_and_preserves_request_id) ... ok
+test_rejects_unauthenticated_and_forged_alg_none_tokens (test_auth_authz.AuthAndAuthzTest.test_rejects_unauthenticated_and_forged_alg_none_tokens) ... ok
+test_end_to_end_admin_creates_product_and_customer_orders_it (test_functional.FunctionalFlowTest.test_end_to_end_admin_creates_product_and_customer_orders_it) ... ok
+test_all_three_services_report_healthy_and_communicate (test_integration.MicroservicesIntegrationTest.test_all_three_services_report_healthy_and_communicate) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 9.815s
+
+OK
+
