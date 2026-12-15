@@ -1,0 +1,52 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "ci"]
+
+  - package-ecosystem: "npm"
+    directory: "/catalog-service"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "catalog-service"]
+
+  - package-ecosystem: "pip"
+    directory: "/auth-service"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    labels: ["dependencies", "auth-service"]
+
+  - package-ecosystem: "pip"
+    directory: "/orders-service"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    labels: ["dependencies", "orders-service"]
+
+  - package-ecosystem: "docker"
+    directory: "/auth-service"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    labels: ["dependencies", "docker"]
+
+  - package-ecosystem: "docker"
+    directory: "/catalog-service"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    labels: ["dependencies", "docker"]
+
+  - package-ecosystem: "docker"
+    directory: "/orders-service"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    labels: ["dependencies", "docker"]

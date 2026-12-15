@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import importlib.util
+import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 _APP_PATH = Path(__file__).resolve().parents[1] / "app.py"
@@ -32,6 +34,27 @@ class OrdersUnitTest(unittest.TestCase):
             self.assertEqual(len(repo.list_for_user("usr-admin", is_admin=True, limit=10)), 1)
         finally:
             repo.close()
+
+    def test_repository_persists_to_file_and_serializes_concurrent_writes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            db_path = str(Path(tmp_dir) / "orders.db")
+            repo = orders_app.OrderRepository(db_path)
+            try:
+                def create_order(index: int) -> None:
+                    repo.create(f"usr-{index % 3}", "prod-1", 1, 75.0)
+
+                with ThreadPoolExecutor(max_workers=8) as executor:
+                    list(executor.map(create_order, range(24)))
+
+                self.assertEqual(len(repo.list_for_user("admin", is_admin=True, limit=50)), 24)
+            finally:
+                repo.close()
+
+            reopened = orders_app.OrderRepository(db_path)
+            try:
+                self.assertEqual(len(reopened.list_for_user("admin", is_admin=True, limit=50)), 24)
+            finally:
+                reopened.close()
 
 
 if __name__ == "__main__":

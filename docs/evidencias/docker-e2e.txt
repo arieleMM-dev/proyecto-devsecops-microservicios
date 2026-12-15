@@ -1,0 +1,25 @@
+
+
+Name  : auth_health
+Value : ok
+
+Name  : catalog_health
+Value : ok
+
+Name  : orders_health
+Value : ok
+
+Name  : product_id
+Value : prod-82ca2b5b-ab42-4f4c-9b02-deb2e4ccf41f
+
+Name  : order_id
+Value : 1
+
+Name  : order_total
+Value : 39,98
+
+Name  : persisted_after_restart
+Value : True
+
+Name  : orders_container_health
+Value : healthy
