@@ -206,7 +206,7 @@ Las mejoras se dividieron en ramas pequeñas para evitar un PR monolítico. Cada
 | [#26](https://github.com/arieleMM-dev/proyecto-devsecops-microservicios/pull/26) | `feature/catalog-validation` | Validación de productos, UUID, trazabilidad y graceful shutdown | `17c4f04` |
 | [#27](https://github.com/arieleMM-dev/proyecto-devsecops-microservicios/pull/27) | `feature/orders-runtime` | Persistencia, concurrencia, stock, healthchecks y Compose | `6a6dcbe` |
 | [#28](https://github.com/arieleMM-dev/proyecto-devsecops-microservicios/pull/28) | `feature/api-contract-testing` | OpenAPI, Redocly y pruebas API/authz ampliadas | `3ad13a5` |
-| Documentación | `docs/project-report` | README, arquitectura, informe integral y evidencias | Este PR |
+| [#29](https://github.com/arieleMM-dev/proyecto-devsecops-microservicios/pull/29) | `docs/project-report` | README, arquitectura, informe integral y evidencias | `3c605a6`, `d461491` |
 
 ## 10. Repositorio y trazabilidad
 
