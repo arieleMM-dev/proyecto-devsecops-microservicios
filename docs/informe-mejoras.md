@@ -202,11 +202,11 @@ Las mejoras se dividieron en ramas pequeñas para evitar un PR monolítico. Cada
 | PR | Rama | Alcance | Commit principal |
 |---:|---|---|---|
 | [#24](https://github.com/arieleMM-dev/proyecto-devsecops-microservicios/pull/24) | `feature/devsecops-supply-chain` | Actions/CLI por SHA, Dependabot, gobierno y validación OpenAPI en CI | `2e73526` |
-| [#25](https://github.com/arieleMM-dev/proyecto-devsecops-microservicios/pull/25) | `feature/auth-hardening` | PBKDF2, JWT, rate limiting, request ID y pruebas | `b33bcfc` |
+| [#25](https://github.com/arieleMM-dev/proyecto-devsecops-microservicios/pull/25) | `feature/auth-hardening` | PBKDF2, JWT, rate limiting, request ID y pruebas | `b33bcfc`, `4d79334` |
 | [#26](https://github.com/arieleMM-dev/proyecto-devsecops-microservicios/pull/26) | `feature/catalog-validation` | Validación de productos, UUID, trazabilidad y graceful shutdown | `17c4f04` |
-| [#27](https://github.com/arieleMM-dev/proyecto-devsecops-microservicios/pull/27) | `feature/orders-runtime` | Persistencia, concurrencia, stock, healthchecks y Compose | `6a6dcbe` |
-| [#28](https://github.com/arieleMM-dev/proyecto-devsecops-microservicios/pull/28) | `feature/api-contract-testing` | OpenAPI, Redocly y pruebas API/authz ampliadas | `3ad13a5` |
-| [#29](https://github.com/arieleMM-dev/proyecto-devsecops-microservicios/pull/29) | `docs/project-report` | README, arquitectura, informe integral y evidencias | `3c605a6`, `d461491` |
+| [#27](https://github.com/arieleMM-dev/proyecto-devsecops-microservicios/pull/27) | `feature/orders-runtime` | Persistencia, concurrencia, stock, healthchecks y Compose | `6a6dcbe`, `6775c51` |
+| [#28](https://github.com/arieleMM-dev/proyecto-devsecops-microservicios/pull/28) | `feature/api-contract-testing` | OpenAPI, Redocly y pruebas API/authz ampliadas | `3ad13a5`, `ee19880` |
+| [#30](https://github.com/arieleMM-dev/proyecto-devsecops-microservicios/pull/30) | `feature/docs-project-report` | README, arquitectura, informe integral y evidencias | `3c605a6`, `d461491`, `4eb583f` |
 
 ## 10. Repositorio y trazabilidad
 
