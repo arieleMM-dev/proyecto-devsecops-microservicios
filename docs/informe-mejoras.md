@@ -1,10 +1,10 @@
 # Informe integral del proyecto — ShopLite Microservices
 
-**Asignatura:** Desarrollo de Software Seguro  
-**Institución:** ESPE  
-**Fecha:** 14 de diciembre de 2026  
-**Repositorio:** [proyecto-devsecops-microservicios](https://github.com/arieleMM-dev/proyecto-devsecops-microservicios)  
-**Modelo de seguridad:** [modelo-seguridad-semma](https://github.com/arieleMM-dev/modelo-seguridad-semma)
+- **Asignatura:** Desarrollo de Software Seguro
+- **Institución:** ESPE
+- **Fecha:** 14 de diciembre de 2026
+- **Repositorio:** [proyecto-devsecops-microservicios](https://github.com/arieleMM-dev/proyecto-devsecops-microservicios)
+- **Modelo de seguridad:** [modelo-seguridad-semma](https://github.com/arieleMM-dev/modelo-seguridad-semma)
 
 ---
 

@@ -1,16 +1,16 @@
-﻿=== Python 3.12.7 (contenedor) ===
+=== Python 3.12.7 (contenedor) ===
 docker : test_expired_jwt_is_rejected (test_unit_auth.AuthUnitTest.test_expired_jwt_is_rejected) ... ok
 En línea: 2 Carácter: 20
 + ...  += "`n" + (docker run --rm -v "${PWD}:/workspace:ro" -w /workspace - ...
 +                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     + CategoryInfo          : NotSpecified: (test_expired_jw...ejected) ... ok:String) [], RemoteException
     + FullyQualifiedErrorId : NativeCommandError
- 
-test_jwt_issue_verify_and_tamper_rejection (test_unit_auth.AuthUnitTest.test_jwt_issue_verify_and_tamper_rejection) 
+
+test_jwt_issue_verify_and_tamper_rejection (test_unit_auth.AuthUnitTest.test_jwt_issue_verify_and_tamper_rejection)
 ... ok
 test_login_rate_limit_and_request_id (test_unit_auth.AuthUnitTest.test_login_rate_limit_and_request_id) ... ok
 test_password_hashing_and_verification (test_unit_auth.AuthUnitTest.test_password_hashing_and_verification) ... ok
-test_password_verification_supports_legacy_costless_format 
+test_password_verification_supports_legacy_costless_format
 (test_unit_auth.AuthUnitTest.test_password_verification_supports_legacy_costless_format) ... ok
 test_pbkdf2_cost_is_bounded (test_unit_auth.AuthUnitTest.test_pbkdf2_cost_is_bounded) ... ok
 test_short_jwt_secret_fails_closed (test_unit_auth.AuthUnitTest.test_short_jwt_secret_fails_closed) ... ok
@@ -20,19 +20,18 @@ Ran 7 tests in 0.527s
 
 OK
 
-docker : test_repository_parameterized_queries_and_ownership_policy 
+docker : test_repository_parameterized_queries_and_ownership_policy
 (test_unit_orders.OrdersUnitTest.test_repository_parameterized_queries_and_ownership_policy) ... ok
 En línea: 4 Carácter: 20
 + ...  += "`n" + (docker run --rm -v "${PWD}:/workspace:ro" -w /workspace - ...
 +                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     + CategoryInfo          : NotSpecified: (test_repository..._policy) ... ok:String) [], RemoteException
     + FullyQualifiedErrorId : NativeCommandError
- 
-test_repository_persists_to_file_and_serializes_concurrent_writes 
+
+test_repository_persists_to_file_and_serializes_concurrent_writes
 (test_unit_orders.OrdersUnitTest.test_repository_persists_to_file_and_serializes_concurrent_writes) ... ok
 
 ----------------------------------------------------------------------
 Ran 2 tests in 0.403s
 
 OK
-

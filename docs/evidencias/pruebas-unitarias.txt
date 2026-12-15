@@ -1,4 +1,4 @@
-﻿=== auth-service: pruebas unitarias y seguridad ===
+=== auth-service: pruebas unitarias y seguridad ===
 test_expired_jwt_is_rejected (test_unit_auth.AuthUnitTest.test_expired_jwt_is_rejected) ... ok
 test_jwt_issue_verify_and_tamper_rejection (test_unit_auth.AuthUnitTest.test_jwt_issue_verify_and_tamper_rejection) ... ok
 test_login_rate_limit_and_request_id (test_unit_auth.AuthUnitTest.test_login_rate_limit_and_request_id) ... ok
@@ -37,4 +37,3 @@ OK
 ℹ skipped 0
 ℹ todo 0
 ℹ duration_ms 245.5189
-

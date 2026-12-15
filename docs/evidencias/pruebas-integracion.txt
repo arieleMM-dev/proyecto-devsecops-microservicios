@@ -1,4 +1,4 @@
-﻿=== Pruebas de integración, funcionales, API y autenticación/autorización ===
+=== Pruebas de integración, funcionales, API y autenticación/autorización ===
 test_health_headers_and_catalog_pagination_contract (test_api_endpoints.ApiEndpointsTest.test_health_headers_and_catalog_pagination_contract) ... ok
 test_openapi_contract_has_schemas_security_and_error_responses (test_api_endpoints.ApiEndpointsTest.test_openapi_contract_has_schemas_security_and_error_responses) ... ok
 test_order_input_validation_stock_and_missing_product (test_api_endpoints.ApiEndpointsTest.test_order_input_validation_stock_and_missing_product) ... ok
@@ -13,4 +13,3 @@ test_all_three_services_report_healthy_and_communicate (test_integration.Microse
 Ran 9 tests in 9.815s
 
 OK
-

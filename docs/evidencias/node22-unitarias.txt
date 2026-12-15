@@ -1,11 +1,11 @@
-﻿=== Node.js 22.11.0 (contenedor) ===
+=== Node.js 22.11.0 (contenedor) ===
 docker : Unable to find image 'node:22.11.0-alpine' locally
 En línea: 2 Carácter: 20
 + ...  += "`n" + (docker run --rm -v "${PWD}:/workspace:ro" -w /workspace/c ...
 +                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     + CategoryInfo          : NotSpecified: (Unable to find ...alpine' locally:String) [], RemoteException
     + FullyQualifiedErrorId : NativeCommandError
- 
+
 22.11.0-alpine: Pulling from library/node
 Digest: sha256:b64ced2e7cd0a4816699fe308ce6e8a08ccba463c757c00c14cd372e3d2c763e
 Status: Downloaded newer image for node:22.11.0-alpine
@@ -34,4 +34,3 @@ ok 3 - catalog-service: una URL de auth inv├ílida no interrumpe el proceso
 # skipped 0
 # todo 0
 # duration_ms 225.094504
-
