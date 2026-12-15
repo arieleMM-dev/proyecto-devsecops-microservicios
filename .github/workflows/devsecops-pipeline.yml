@@ -187,6 +187,30 @@ jobs:
               --soft-fail
           fi
 
+      - name: Enviar copia de alerta a chat privado (si TELEGRAM_DIRECT_CHAT_ID está configurado)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_DIRECT_CHAT_ID }}
+        run: |
+          if [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "TELEGRAM_DIRECT_CHAT_ID no configurado; se omite envío directo."
+            exit 0
+          fi
+          REPORT_FILE="devsecops-artifact/analisis.json"
+          if [ ! -f "$REPORT_FILE" ]; then
+            REPORT_FILE="devsecops-artifact/error-report.json"
+          fi
+          if [ -f "devsecops-artifact/meta.json" ]; then
+            modelo-seguridad notify-telegram \
+              --report "$REPORT_FILE" \
+              --meta devsecops-artifact/meta.json \
+              --soft-fail
+          else
+            modelo-seguridad notify-telegram \
+              --report "$REPORT_FILE" \
+              --soft-fail
+          fi
+
   controles-dev:
     name: "3. Controles Etapa DEV (compilación, unitarias e integración)"
     needs: [validar-ramas, analisis-seguridad-semma]
@@ -337,6 +361,30 @@ jobs:
             mkdir -p devsecops-artifact-main
             REPORT_FILE="devsecops-artifact-main/error-report.json"
             python -c "import json, os; open('devsecops-artifact-main/error-report.json', 'w', encoding='utf-8').write(json.dumps({'proyecto': os.environ.get('GITHUB_REPOSITORY', ''), 'resultado_general': 'rechazado', 'politica_bloqueo': {'bloquear_merge': True, 'hallazgos_bloqueantes': 1}, 'hallazgos': [{'microservicio': 'pipeline', 'archivo': 'validacion-final-main', 'linea': 0, 'categorias_owasp': ['Control final MAIN'], 'severidad': {'nivel': 'critica'}, 'descripcion': 'Fallo la validacion final de seguridad en Etapa MAIN. Merge bloqueado.', 'bloqueante': True}]}, ensure_ascii=False, indent=2))"
+          fi
+          if [ -f "devsecops-artifact-main/meta.json" ]; then
+            modelo-seguridad notify-telegram \
+              --report "$REPORT_FILE" \
+              --meta devsecops-artifact-main/meta.json \
+              --soft-fail
+          else
+            modelo-seguridad notify-telegram \
+              --report "$REPORT_FILE" \
+              --soft-fail
+          fi
+
+      - name: Enviar copia de alerta MAIN a chat privado (si TELEGRAM_DIRECT_CHAT_ID está configurado)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_DIRECT_CHAT_ID }}
+        run: |
+          if [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "TELEGRAM_DIRECT_CHAT_ID no configurado; se omite envío directo."
+            exit 0
+          fi
+          REPORT_FILE="devsecops-artifact-main/analisis.json"
+          if [ ! -f "$REPORT_FILE" ]; then
+            REPORT_FILE="devsecops-artifact-main/error-report.json"
           fi
           if [ -f "devsecops-artifact-main/meta.json" ]; then
             modelo-seguridad notify-telegram \
