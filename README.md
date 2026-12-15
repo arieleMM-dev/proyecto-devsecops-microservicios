@@ -180,3 +180,4 @@ docker compose up --build
 | `E12` | Fallo al enviar notificación Telegram | Usar temporalmente un `TELEGRAM_CHAT_ID` inválido en PR vulnerable | Error registrado en logs (`--soft-fail`), merge sigue bloqueado |
 
 - Validación E01: flujo limpio `feature/* -> dev`.
+- Validación E08: simulación de fallo durante la ejecución del modelo SEMMA (código `2`).
